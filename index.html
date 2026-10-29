@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>施工做法录入系统（2026版）</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231F4E79'/%3E%3Cpath d='M18 22h28v6H18zm6 10h16v5H24zm-2 9h20v3H22z' fill='white'/%3E%3C/svg%3E">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* ============ 政府简约风 基础 ============ */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft YaHei", "SimSun", sans-serif;
+        }
+        :root {
+            --gov-blue: #1F4E79;      /* 政务藏青 */
+            --gov-blue-2: #2E6CA4;    /* 中蓝 */
+            --gov-blue-3: #4A7BB5;    /* 浅蓝 */
+            --gov-bg: #EEF1F5;        /* 页面浅灰 */
+            --gov-line: #C9D4E0;      /* 分隔线 */
+            --gov-th: #1F4E79;        /* 表头深蓝 */
+            --gov-text: #1F2430;
+            --gov-muted: #5A6472;
+            --gov-ok: #2E6C46;
+            --gov-red: #B03A2E;
+        }
+        body {
+            background: var(--gov-bg);
+            color: var(--gov-text);
+            font-size: 15px;
+            overflow-x: auto;
+        }
+        .container {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 18px auto;
+            background: #fff;
+            padding: 10mm;
+            box-shadow: 0 2px 14px rgba(31, 78, 121, .12);
+            border: 1px solid var(--gov-line);
+            position: relative;
+        }
+        /* 顶部政府横幅 */
+        .gov-header {
+            border-bottom: 3px solid var(--gov-blue);
+            padding-bottom: 8px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .gov-header .unit {
+            font-size: 15px;
+            color: var(--gov-blue);
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .gov-header .sys-title {
+            font-size: 24px;
+            color: var(--gov-blue);
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 4px;
+        }
+        .gov-header .version {
+            font-size: 12px;
+            color: var(--gov-muted);
+            white-space: nowrap;
+        }
+        h1 {
+            display: none;
+        }
+        /* 工具栏 */
+        .action-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background: var(--gov-blue);
+            color: #fff;
+            border: 1px solid var(--gov-blue);
+            padding: 7px 14px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background .2s;
+        }
+        .btn:hover { background: var(--gov-blue-2); }
+        .btn-ghost {
+            background: #fff;
+            color: var(--gov-blue);
+            border-color: var(--gov-blue);
+        }
+        .btn-ghost:hover { background: #EDF2F8; }
+        .btn-save {
+            background: var(--gov-ok);
+            border-color: var(--gov-ok);
+        }
+        .btn-save:hover { background: #1F5A37; }
+        .btn-danger {
+            background: var(--gov-red);
+            border-color: var(--gov-red);
+        }
+        .btn-danger:hover { background: #8F2D22; }
+        .btn-sm { padding: 4px 9px; font-size: 12px; }
+        /* 表格 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+            font-size: 14px;
+            table-layout: fixed;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 6px 8px;
+            text-align: left;
+            font-size: 14px;
+            word-wrap: break-word;
+        }
+        th {
+            background: var(--gov-th);
+            color: #fff;
+            font-weight: 600;
+            text-align: center;
+        }
+        .section-title {
+            background: #E8EEF4;
+            color: var(--gov-blue);
+            font-weight: 700;
+            font-size: 14px;
+            border: 1px solid #000;
+        }
+        .total-row { font-weight: 700; background: #EFF4FA; }
+        .dynamic-row { background: #FBFCFE; }
+        input, select, textarea {
+            width: 100%;
+            padding: 5px 7px;
+            border: 1px solid #B9C4D2;
+            border-radius: 2px;
+            font-size: 16px;
+            box-sizing: border-box;
+            background: #fff;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: 2px solid var(--gov-blue-3);
+            border-color: var(--gov-blue-2);
+        }
+        .remove-btn, .method-remove-btn {
+            background: var(--gov-red);
+            color: #fff;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        /* 下拉多选 */
+        .dropdown-container {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+        .dropdown-btn {
+            width: 100%;
+            text-align: left;
+            background: #fff;
+            border: 1px solid #B9C4D2;
+            padding: 6px 10px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--gov-text);
+        }
+        .dropdown-btn:after {
+            content: "▾";
+            float: right;
+            color: var(--gov-blue);
+        }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            background: #fff;
+            min-width: 100%;
+            border: 1px solid var(--gov-line);
+            border-radius: 2px;
+            box-shadow: 0 3px 8px rgba(0,0,0,.15);
+            z-index: 1000;
+            max-height: 160px;
+            overflow-y: auto;
+        }
+        .dropdown-content.show { display: block; }
+        .dropdown-option {
+            padding: 7px 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #F0F3F7;
+            font-size: 14px;
+        }
+        .dropdown-option:hover { background: #F0F4FA; }
+        .dropdown-option.selected {
+            background: #DCE9F7;
+            color: var(--gov-blue);
+            font-weight: 600;
+        }
+        .selected-tag {
+            display: inline-block;
+            background: #EDF2F8;
+            color: var(--gov-blue);
+            border: 1px solid var(--gov-blue-3);
+            padding: 2px 8px;
+            margin: 3px 3px 0 0;
+            border-radius: 2px;
+            font-size: 12px;
+        }
+        /* 施工做法详情 */
+        .construction-method {
+            background: #F7F9FC;
+            padding: 9px 10px;
+            margin: 6px 0;
+            border-radius: 2px;
+            border-left: 3px solid var(--gov-blue);
+            font-size: 13px;
+            position: relative;
+        }
+        .construction-method .m-title {
+            font-weight: 700;
+            color: var(--gov-blue);
+            margin-bottom: 4px;
+        }
+        .construction-method .m-detail {
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+        .construction-method .m-actions {
+            margin-top: 6px;
+        }
+        .construction-method textarea {
+            min-height: 60px;
+            font-size: 13px;
+        }
+        /* 联动提示条 */
+        .link-toast {
+            background: #EDF6EE;
+            border: 1px solid #A9C8B0;
+            color: #1F5A37;
+            padding: 6px 10px;
+            margin: 6px 0;
+            border-radius: 2px;
+            font-size: 13px;
+            display: none;
+        }
+        .link-toast.show { display: block; }
+        /* 历史记录面板 */
+        .history-panel {
+            border: 1px solid var(--gov-line);
+            margin-top: 12px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .history-panel .hp-head {
+            background: #E8EEF4;
+            color: var(--gov-blue);
+            padding: 8px 10px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-panel .hp-body { padding: 8px 10px; }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 4px;
+            border-bottom: 1px dashed var(--gov-line);
+        }
+        .history-item:last-child { border-bottom: none; }
+        .history-item .hi-info { font-size: 13px; }
+        .history-item .hi-info b { color: var(--gov-blue); }
+        .footer {
+            margin-top: 16px;
+            text-align: center;
+            color: var(--gov-muted);
+            font-size: 12px;
+            border-top: 1px solid var(--gov-line);
+            padding-top: 8px;
+        }
+        /* ============ 打印优化 ============ */
+        @media print {
+            body { margin: 0 !important; padding: 0 !important; background: #fff !important; font-size: 12pt !important; overflow: visible !important; width: 100% !important; }
+            .container { width: 100% !important; min-height: auto !important; margin: 0 !important; padding: 5mm !important; box-shadow: none !important; border: none !important; page-break-inside: avoid !important; break-inside: avoid !important; overflow: visible !important; }
+            table { font-size: 9pt !important; page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 6pt !important; }
+            th, td { font-size: 9pt !important; padding: 4pt 5pt !important; border: 0.5pt solid #000 !important; }
+            .no-print { display: none !important; }
+            .no-print-block { display: none !important; }
+            input, textarea, .dropdown-btn { border: none !important; background: transparent !important; padding: 0 !important; font-size: 9pt !important; box-shadow: none !important; -webkit-print-color-adjust: exact; color-adjust: exact; appearance: none; -webkit-appearance: none; }
+            textarea { resize: none !important; overflow: hidden !important; min-height: 12pt !important; }
+            .construction-method { page-break-inside: avoid !important; break-inside: avoid !important; font-size: 8pt !important; padding: 4pt !important; margin: 2pt 0 !important; border-left: 2pt solid #000 !important; }
+            .construction-method textarea { border: none !important; padding: 0 !important; }
+            .method-remove-btn, .remove-btn, .m-actions, button:not(.dropdown-btn) { display: none !important; }
+            td { max-width: none !important; overflow: visible !important; }
+            @page { size: A4 portrait; margin: 5mm; }
+            html, body { height: 100% !important; overflow: hidden !important; }
+            .dropdown-btn:after { content: "" !important; }
+            th { background: #1F4E79 !important; -webkit-print-color-adjust: exact; color-adjust: exact; }
+            .section-title { background: #E8EEF4 !important; -webkit-print-color-adjust: exact; color-adjust: exact; }
+        }
+        /* 历史记录弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            left: 0; top: 0; right: 0; bottom: 0;
+            background: rgba(31,78,121,.35);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show { display: flex; }
+        .modal-box {
+            background: #fff;
+            width: 640px;
+            max-width: 92vw;
+            max-height: 80vh;
+            border-radius: 3px;
+            box-shadow: 0 6px 24px rgba(0,0,0,.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-head {
+            background: var(--gov-blue);
+            color: #fff;
+            padding: 10px 14px;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-head .close-btn {
+            background: none; border: none; color: #fff; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 4px;
+            line-height: 1;
+        }
+        .modal-head .close-btn svg { display: block; }
+        .modal-head .close-btn:hover { opacity: .8; }
+        .modal-body {
+            padding: 12px 14px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .history-empty { color: var(--gov-muted); text-align: center; padding: 20px 0; font-size: 13px; }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 9px 4px;
+            border-bottom: 1px dashed var(--gov-line);
+        }
+        .history-item:last-child { border-bottom: none; }
+        .history-item .hi-info { font-size: 13px; line-height: 1.5; }
+        .history-item .hi-info b { color: var(--gov-blue); }
+        .history-item .hi-meta { font-size: 12px; color: var(--gov-muted); }
+        .history-item .hi-btns { display: flex; gap: 6px; }
+        .history-item .hi-btns button {
+            background: #fff; border: 1px solid var(--gov-line); color: var(--gov-blue);
+            padding: 4px 10px; border-radius: 2px; cursor: pointer; font-size: 12px;
+        }
+        .history-item .hi-btns button.load:hover { background: var(--gov-blue); color: #fff; }
+        .history-item .hi-btns button.del { color: var(--gov-red); border-color: #E2B6B0; }
+        .history-item .hi-btns button.del:hover { background: var(--gov-red); color: #fff; }
+        @media screen and (max-width: 220mm) {
+            body { overflow-x: auto; }
+            .container { width: 100%; max-width: 210mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="print-container">
+        <div class="gov-header">
+            <span class="unit">市政设施服务所</span>
+            <span class="sys-title">施工做法录入系统</span>
+            <span class="version">2026 版</span>
+        </div>
+
+        <div class="action-buttons no-print">
+            <button class="btn btn-ghost" onclick="openHistory()">历史记录</button>
+            <button class="btn btn-save" onclick="saveAsRecord()">保存记录</button>
+            <button class="btn" onclick="exportToExcel()">导出Excel</button>
+            <button class="btn" onclick="exportToPDF()">导出PDF</button>
+            <button class="btn" onclick="printOptimized()">打印</button>
+        </div>
+
+        <table class="compact-table">
+            <tbody>
+                <tr>
+                    <td colspan="8" class="section-title">工程基本信息</td>
+                </tr>
+                <tr>
+                    <td style="width:15%">工程名称：</td>
+                    <td colspan="7"><input type="text" id="project-name" placeholder="请输入工程名称"></td>
+                </tr>
+                <tr>
+                    <td>时间：</td>
+                    <td colspan="7"><input type="date" id="date" value=""></td>
+                </tr>
+                <tr>
+                    <td>施工位置：</td>
+                    <td colspan="7"><input type="text" id="location" placeholder="请输入施工位置"></td>
+                </tr>
+                <tr>
+                    <td>回填材料类型：</td>
+                    <td colspan="7">
+                        <div class="dropdown-container no-print">
+                            <button class="dropdown-btn" id="fill-material-btn" onclick="toggleDropdown('fill-material-dropdown')">点击选择回填材料类型（可多选）</button>
+                            <div id="fill-material-dropdown" class="dropdown-content">
+                                <div class="dropdown-option" onclick="toggleOption(this,'fill-material')">回填素土</div>
+                                <div class="dropdown-option" onclick="toggleOption(this,'fill-material')">回填石粉</div>
+                                <div class="dropdown-option" onclick="toggleOption(this,'fill-material')">回填石粉+3%水泥</div>
+                            </div>
+                        </div>
+                        <div class="selected-materials" id="selected-materials-display"></div>
+                        <span class="no-print-block">
+                            <button class="btn btn-sm" onclick="addSelectedFillMaterial()">添加选中材料</button>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="compact-table">
+            <thead>
+                <tr>
+                    <th style="width:25%">材料类型</th>
+                    <th style="width:15%">长度(m)</th>
+                    <th style="width:15%">宽度(m)</th>
+                    <th style="width:15%">深度(m)</th>
+                    <th style="width:15%">体积(m³)</th>
+                    <th style="width:15%" class="no-print">操作</th>
+                </tr>
+            </thead>
+            <tbody id="fill-material-table-body"></tbody>
+            <tbody>
+                <tr class="total-row">
+                    <td colspan="4">总体积</td>
+                    <td id="total-volume">0</td>
+                    <td class="no-print"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="compact-table">
+            <tbody>
+                <tr>
+                    <td>路面面积计算：</td>
+                    <td colspan="7">
+                        <div class="dropdown-container no-print">
+                            <button class="dropdown-btn" id="road-area-btn" onclick="toggleDropdown('road-area-dropdown')">点击选择路面类型（可多选）</button>
+                            <div id="road-area-dropdown" class="dropdown-content">
+                                <div class="dropdown-option" onclick="toggleOption(this,'road-area')">机动车道</div>
+                                <div class="dropdown-option" onclick="toggleOption(this,'road-area')">非机动车道</div>
+                                <div class="dropdown-option" onclick="toggleOption(this,'road-area')">人行道</div>
+                            </div>
+                        </div>
+                        <div class="selected-roads" id="selected-roads-display"></div>
+                        <span class="no-print-block">
+                            <button class="btn btn-sm" onclick="addSelectedRoadArea()">添加选中路面</button>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="compact-table">
+            <thead>
+                <tr>
+                    <th style="width:25%">路面类型</th>
+                    <th style="width:25%">长度(m)</th>
+                    <th style="width:25%">宽度(m)</th>
+                    <th style="width:25%">面积(㎡)</th>
+                    <th style="width:15%" class="no-print">操作</th>
+                </tr>
+            </thead>
+            <tbody id="road-area-table-body"></tbody>
+            <tbody>
+                <tr class="total-row">
+                    <td colspan="3">总面积</td>
+                    <td id="total-area">0</td>
+                    <td class="no-print"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="link-toast no-print" id="link-toast">已按所选路面自动匹配对应施工做法，可手动增删。</div>
+
+        <table class="compact-table">
+            <tbody>
+                <tr>
+                    <td colspan="8" class="section-title">路面对应施工做法选择</td>
+                </tr>
+                <tr>
+                    <td>施工做法：</td>
+                    <td colspan="7">
+                        <div class="dropdown-container no-print">
+                            <button class="dropdown-btn" id="construction-method-btn" onclick="toggleDropdown('construction-method-dropdown')">点击选择施工做法（可多选）</button>
+                            <div id="construction-method-dropdown" class="dropdown-content">
+                                <div class="dropdown-option" data-roads="机动车道" onclick="toggleOption(this,'construction-method')">机动车道 - 恢复做法一 (66cm)</div>
+                                <div class="dropdown-option" data-roads="机动车道" onclick="toggleOption(this,'construction-method')">机动车道 - 恢复做法二 (66cm)</div>
+                                <div class="dropdown-option" data-roads="非机动车道" onclick="toggleOption(this,'construction-method')">非机动车道 - 恢复做法一 (40cm)</div>
+                                <div class="dropdown-option" data-roads="非机动车道" onclick="toggleOption(this,'construction-method')">非机动车道 - 恢复做法二 (40cm)</div>
+                                <div class="dropdown-option" data-roads="人行道" onclick="toggleOption(this,'construction-method')">人行道 - 维修做法一 (23cm)</div>
+                                <div class="dropdown-option" data-roads="人行道" onclick="toggleOption(this,'construction-method')">人行道 - 维修做法二 (8cm)</div>
+                                <div class="dropdown-option" data-roads="人行道" onclick="toggleOption(this,'construction-method')">人行道 - 维修做法三 (23.5cm)</div>
+                            </div>
+                        </div>
+                        <div class="selected-methods" id="selected-methods-display"></div>
+                        <span class="no-print-block">
+                            <button class="btn btn-sm" onclick="addSelectedConstructionMethod()">添加选中做法</button>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div id="construction-method-details"></div>
+
+        <table class="compact-table">
+            <tbody>
+                <tr>
+                    <td>备注（大型机械或路牙）：</td>
+                    <td colspan="7"><textarea id="remarks" rows="2" style="width:100%" placeholder="请输入备注信息"></textarea></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="footer no-print">施工做法录入系统（2026版）· 数据自动本地保存</div>
+    </div>
+
+    <!-- 历史记录弹窗 -->
+    <div class="modal no-print" id="history-modal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <span>历史记录</span>
+                <button class="close-btn" onclick="closeHistory()" aria-label="关闭">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div class="modal-body" id="history-list"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============ 1. 做法数据硬编码（2026版，如需改版直接替换此处）============
+        const constructionMethodDetails = {
+            "机动车道 - 恢复做法一 (66cm)": "4cm 细粒式沥青混凝土 (AC-13C)、粘层油、8cm 粗粒式沥青混凝土 (AC-25C)、透层油、18cm 水泥稳定碎石 × 3层、路基回填压实",
+            "机动车道 - 恢复做法二 (66cm)": "12cm 冷补沥青混合料或8cm连锁块、4cm中砂、透层油、18cm 石粉掺5%水泥 × 3层、玻璃纤维土工格栅、路基回填压实",
+            "非机动车道 - 恢复做法一 (40cm)": "4cm 细粒式沥青混凝土、 粘层油、6cm 中粒式沥青混凝土、透层油、15cm 水泥稳定碎石、 15cm 级配碎石、 路基回填压实",
+            "非机动车道 - 恢复做法二 (40cm)": "10cm 冷补沥青混合料或8cm连锁块、2cm中砂、 透层油、15cm 石粉+5%水泥、15cm 级配碎石、 路基回填压实",
+            "人行道 - 维修做法一 (23cm)": "6cm 水泥混凝土便道砖 + 2cm M10 水泥砂浆、15cm C20 水泥混凝土",
+            "人行道 - 维修做法二 (8cm)": "6cm 水泥混凝土便道砖 + 2cm M10 水泥砂浆",
+            "人行道 - 维修做法三 (23.5cm)": "3.5cm 石材便道砖 + 5cm M10 水泥砂浆、 15cm C20 水泥混凝土"
+        };
+        // 路面类型 → 对应施工做法（联动映射）
+        const roadToMethods = {
+            "机动车道": ["机动车道 - 恢复做法一 (66cm)", "机动车道 - 恢复做法二 (66cm)"],
+            "非机动车道": ["非机动车道 - 恢复做法一 (40cm)", "非机动车道 - 恢复做法二 (40cm)"],
+            "人行道": ["人行道 - 维修做法一 (23cm)", "人行道 - 维修做法二 (8cm)", "人行道 - 维修做法三 (23.5cm)"]
+        };
+
+        // ============ 2. 状态存储 ============
+        const selectedOptions = { 'fill-material': [], 'road-area': [], 'construction-method': [] };
+        const addedItems = { 'fill-material': [], 'road-area': [] };
+        // 做法详情：已添加的做法列表 [{name, detail}]，detail 可在线编辑
+        const methodsState = [];
+        // 用户手动删除的做法：联动/刷新不再自动补回（Set）
+        const manuallyRemoved = new Set();
+        const LS_KEY = 'sgzf2026_state';      // 自动存档
+        const LS_HISTORY = 'sgzf2026_history'; // 历史记录
+
+        // ============ 3. 下拉菜单逻辑 ============
+        function toggleDropdown(id) {
+            const d = document.getElementById(id);
+            d.classList.toggle('show');
+            event.stopPropagation();
+        }
+        document.addEventListener('click', function(e) {
+            if (!e.target.matches('.dropdown-btn') && !e.target.matches('.dropdown-option')) {
+                document.querySelectorAll('.dropdown-content').forEach(d => d.classList.remove('show'));
+            }
+        });
+        function toggleOption(el, type) {
+            const text = el.textContent;
+            el.classList.toggle('selected');
+            if (el.classList.contains('selected')) selectedOptions[type].push(text);
+            else {
+                const i = selectedOptions[type].indexOf(text);
+                if (i > -1) selectedOptions[type].splice(i, 1);
+            }
+            updateDropdownButtonText(type);
+            updateSelectedDisplay(type);
+        }
+        const typeNames = { 'fill-material': '回填材料类型', 'road-area': '路面类型', 'construction-method': '施工做法' };
+        const btnIds = { 'fill-material': 'fill-material-btn', 'road-area': 'road-area-btn', 'construction-method': 'construction-method-btn' };
+        const displayIds = { 'fill-material': 'selected-materials-display', 'road-area': 'selected-roads-display', 'construction-method': 'selected-methods-display' };
+        function updateDropdownButtonText(type) {
+            const btn = document.getElementById(btnIds[type]);
+            if (!btn) return; // 防御：找不到就跳过，绝不抛错
+            const n = selectedOptions[type].length;
+            btn.textContent = n === 0 ? `点击选择${typeNames[type]}（可多选）` : `已选择 ${n} 项`;
+        }
+        function updateSelectedDisplay(type) {
+            const div = document.getElementById(displayIds[type]);
+            if (!div) return;
+            const sel = selectedOptions[type];
+            div.innerHTML = sel.length ? sel.map(t => `<span class="selected-tag">${t}</span>`).join('') : '';
+        }
+
+        // ============ 4. 回填材料 ============
+        function addSelectedFillMaterial() {
+            const tb = document.getElementById('fill-material-table-body');
+            for (const t of selectedOptions['fill-material']) {
+                if (addedItems['fill-material'].includes(t)) continue;
+                addedItems['fill-material'].push(t);
+                const tr = document.createElement('tr');
+                tr.className = 'dynamic-row';
+                tr.innerHTML = `
+                    <td>${t}</td>
+                    <td><input type="number" class="length-input" step="0.01" min="0" value="0" onchange="calculateVolume(this)"></td>
+                    <td><input type="number" class="width-input" step="0.01" min="0" value="0" onchange="calculateVolume(this)"></td>
+                    <td><input type="number" class="depth-input" step="0.01" min="0" value="0" onchange="calculateVolume(this)"></td>
+                    <td class="volume-cell">0</td>
+                    <td class="no-print"><button class="remove-btn" onclick="removeFillMaterialRow(this)">删除</button></td>`;
+                tb.appendChild(tr);
+            }
+            selectedOptions['fill-material'] = [];
+            document.querySelectorAll('#fill-material-dropdown .dropdown-option.selected').forEach(o => o.classList.remove('selected'));
+            updateDropdownButtonText('fill-material');
+            updateSelectedDisplay('fill-material');
+            updateTotalVolume();
+            scheduleSave();
+        }
+        function removeFillMaterialRow(btn) {
+            const row = btn.parentNode.parentNode;
+            const type = row.cells[0].textContent;
+            const i = addedItems['fill-material'].indexOf(type);
+            if (i > -1) addedItems['fill-material'].splice(i, 1);
+            row.parentNode.removeChild(row);
+            updateTotalVolume();
+            scheduleSave();
+        }
+        function calculateVolume(input) {
+            const row = input.closest('tr');
+            const l = parseFloat(row.querySelector('.length-input').value) || 0;
+            const w = parseFloat(row.querySelector('.width-input').value) || 0;
+            const d = parseFloat(row.querySelector('.depth-input').value) || 0;
+            row.querySelector('.volume-cell').textContent = (l*w*d).toFixed(2);
+            updateTotalVolume();
+            scheduleSave();
+        }
+        function updateTotalVolume() {
+            let t = 0;
+            document.querySelectorAll('#fill-material-table-body tr').forEach(r => {
+                const c = r.querySelector('.volume-cell');
+                if (c) t += parseFloat(c.textContent) || 0;
+            });
+            document.getElementById('total-volume').textContent = t.toFixed(2);
+        }
+
+        // ============ 5. 路面面积 + 联动做法 ============
+        // 联动：根据当前所有已添加路面，补齐对应的施工做法（去重，跳过用户主动删除的）
+        function ensureMethodsForRoads() {
+            let added = false;
+            for (const road of addedItems['road-area']) {
+                const methods = roadToMethods[road] || [];
+                for (const m of methods) {
+                    if (manuallyRemoved.has(m)) continue; // 手动删掉的不再自动加回
+                    if (!methodsState.some(x => x.name === m)) {
+                        methodsState.push({ name: m, detail: constructionMethodDetails[m] });
+                        added = true;
+                    }
+                }
+            }
+            if (added) {
+                renderMethods();
+                const toast = document.getElementById('link-toast');
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 2600);
+            }
+        }
+        function addSelectedRoadArea() {
+            const tb = document.getElementById('road-area-table-body');
+            for (const t of selectedOptions['road-area']) {
+                if (addedItems['road-area'].includes(t)) continue;
+                addedItems['road-area'].push(t);
+                const tr = document.createElement('tr');
+                tr.className = 'dynamic-row';
+                tr.innerHTML = `
+                    <td>${t}</td>
+                    <td><input type="number" class="road-length-input" step="0.01" min="0" value="0" onchange="calculateArea(this)"></td>
+                    <td><input type="number" class="road-width-input" step="0.01" min="0" value="0" onchange="calculateArea(this)"></td>
+                    <td class="area-cell">0</td>
+                    <td class="no-print"><button class="remove-btn" onclick="removeRoadAreaRow(this)">删除</button></td>`;
+                tb.appendChild(tr);
+            }
+            // 联动：基于当前所有已添加路面补齐对应施工做法
+            ensureMethodsForRoads();
+            selectedOptions['road-area'] = [];
+            document.querySelectorAll('#road-area-dropdown .dropdown-option.selected').forEach(o => o.classList.remove('selected'));
+            updateDropdownButtonText('road-area');
+            updateSelectedDisplay('road-area');
+            updateTotalArea();
+            scheduleSave();
+        }
+        function removeRoadAreaRow(btn) {
+            const row = btn.parentNode.parentNode;
+            const type = row.cells[0].textContent;
+            const i = addedItems['road-area'].indexOf(type);
+            if (i > -1) addedItems['road-area'].splice(i, 1);
+            // 删除某类路面后清除其做法删除标记，方便以后重新添加时再次联动补回
+            (roadToMethods[type] || []).forEach(m => manuallyRemoved.delete(m));
+            row.parentNode.removeChild(row);
+            updateTotalArea();
+            scheduleSave();
+        }
+        function calculateArea(input) {
+            const row = input.closest('tr');
+            const l = parseFloat(row.querySelector('.road-length-input').value) || 0;
+            const w = parseFloat(row.querySelector('.road-width-input').value) || 0;
+            row.querySelector('.area-cell').textContent = (l*w).toFixed(2);
+            updateTotalArea();
+            scheduleSave();
+        }
+        function updateTotalArea() {
+            let t = 0;
+            document.querySelectorAll('#road-area-table-body tr').forEach(r => {
+                const c = r.querySelector('.area-cell');
+                if (c) t += parseFloat(c.textContent) || 0;
+            });
+            document.getElementById('total-area').textContent = t.toFixed(2);
+        }
+
+        // ============ 6. 施工做法详情（可在线编辑）============
+        function addSelectedConstructionMethod() {
+            for (const name of selectedOptions['construction-method']) {
+                // 手动重新添加：清除删除记录，该做法可再次联动补回
+                manuallyRemoved.delete(name);
+                if (!methodsState.some(x => x.name === name)) {
+                    methodsState.push({ name, detail: constructionMethodDetails[name] });
+                }
+            }
+            renderMethods();
+            selectedOptions['construction-method'] = [];
+            document.querySelectorAll('#construction-method-dropdown .dropdown-option.selected').forEach(o => o.classList.remove('selected'));
+            updateDropdownButtonText('construction-method');
+            updateSelectedDisplay('construction-method');
+            scheduleSave();
+        }
+        function renderMethods() {
+            const c = document.getElementById('construction-method-details');
+            c.innerHTML = '';
+            methodsState.forEach(m => {
+                const div = document.createElement('div');
+                div.className = 'construction-method';
+                div.setAttribute('data-name', m.name);
+                div.innerHTML = `
+                    <div class="m-title">${m.name}</div>
+                    <div class="m-detail">${m.detail}</div>
+                    <div class="m-actions no-print">
+                        <button class="btn btn-sm btn-ghost method-edit-btn" data-action="edit">编辑工艺层</button>
+                        <button class="method-remove-btn" data-action="remove">删除</button>
+                    </div>`;
+                c.appendChild(div);
+            });
+        }
+        // 编辑工艺层：把详情切换为文本域
+        function editMethod(btn) {
+            const div = btn.closest('.construction-method');
+            const name = div.getAttribute('data-name');
+            const detailEl = div.querySelector('.m-detail');
+            const actions = div.querySelector('.m-actions');
+            detailEl.innerHTML = `<textarea rows="3">${methodsState.find(x=>x.name===name).detail}</textarea>`;
+            actions.innerHTML = `
+                <button class="btn btn-sm btn-save" data-action="save">保存</button>
+                <button class="btn btn-sm btn-ghost" data-action="cancel">取消</button>`;
+        }
+        function saveMethod(btn) {
+            const div = btn.closest('.construction-method');
+            const name = div.getAttribute('data-name');
+            const ta = div.querySelector('textarea');
+            const newDetail = ta.value.trim();
+            const m = methodsState.find(x => x.name === name);
+            m.detail = newDetail;
+            renderMethods();
+            scheduleSave();
+        }
+        function cancelEditMethod(btn) {
+            renderMethods();
+        }
+        function removeMethod(btn) {
+            const div = btn.closest('.construction-method');
+            if (!div) return;
+            const name = div.getAttribute('data-name');
+            const i = methodsState.findIndex(x => x.name === name);
+            if (i > -1) methodsState.splice(i, 1);
+            // 记住是用户手动删除的，联动/刷新不再自动补回
+            manuallyRemoved.add(name);
+            // 同步清除选中态
+            const idx = selectedOptions['construction-method'].indexOf(name);
+            if (idx > -1) selectedOptions['construction-method'].splice(idx, 1);
+            renderMethods(); // 先渲染，保证界面立刻响应
+            updateDropdownButtonText('construction-method');
+            updateSelectedDisplay('construction-method');
+            scheduleSave();
+        }
+
+        // ============ 7. 本地自动保存 + 历史记录 ============
+        function collectState() {
+            return {
+                projectName: document.getElementById('project-name').value,
+                date: document.getElementById('date').value,
+                location: document.getElementById('location').value,
+                remarks: document.getElementById('remarks').value,
+                fillMaterials: addedItems['fill-material'].map(t => {
+                    const row = [...document.querySelectorAll('#fill-material-table-body tr')].find(r => r.cells[0].textContent === t);
+                    return row ? { type: t, len: row.querySelector('.length-input').value, wid: row.querySelector('.width-input').value, dep: row.querySelector('.depth-input').value } : { type: t, len: 0, wid: 0, dep: 0 };
+                }),
+                roadAreas: addedItems['road-area'].map(t => {
+                    const row = [...document.querySelectorAll('#road-area-table-body tr')].find(r => r.cells[0].textContent === t);
+                    return row ? { type: t, len: row.querySelector('.road-length-input').value, wid: row.querySelector('.road-width-input').value } : { type: t, len: 0, wid: 0 };
+                }),
+                methods: methodsState.map(m => ({ name: m.name, detail: m.detail })),
+                manuallyRemoved: [...manuallyRemoved]
+            };
+        }
+        function applyState(s) {
+            if (!s) return;
+            document.getElementById('project-name').value = s.projectName || '';
+            document.getElementById('date').value = s.date || todayStr();
+            document.getElementById('location').value = s.location || '';
+            document.getElementById('remarks').value = s.remarks || '';
+            // 回填材料
+            (s.fillMaterials || []).forEach(f => {
+                if (addedItems['fill-material'].includes(f.type)) return;
+                addedItems['fill-material'].push(f.type);
+                const tr = document.createElement('tr');
+                tr.className = 'dynamic-row';
+                tr.innerHTML = `
+                    <td>${f.type}</td>
+                    <td><input type="number" class="length-input" step="0.01" min="0" value="${f.len||0}" onchange="calculateVolume(this)"></td>
+                    <td><input type="number" class="width-input" step="0.01" min="0" value="${f.wid||0}" onchange="calculateVolume(this)"></td>
+                    <td><input type="number" class="depth-input" step="0.01" min="0" value="${f.dep||0}" onchange="calculateVolume(this)"></td>
+                    <td class="volume-cell">0</td>
+                    <td class="no-print"><button class="remove-btn" onclick="removeFillMaterialRow(this)">删除</button></td>`;
+                document.getElementById('fill-material-table-body').appendChild(tr);
+            });
+            // 路面
+            (s.roadAreas || []).forEach(r => {
+                if (addedItems['road-area'].includes(r.type)) return;
+                addedItems['road-area'].push(r.type);
+                const tr = document.createElement('tr');
+                tr.className = 'dynamic-row';
+                tr.innerHTML = `
+                    <td>${r.type}</td>
+                    <td><input type="number" class="road-length-input" step="0.01" min="0" value="${r.len||0}" onchange="calculateArea(this)"></td>
+                    <td><input type="number" class="road-width-input" step="0.01" min="0" value="${r.wid||0}" onchange="calculateArea(this)"></td>
+                    <td class="area-cell">0</td>
+                    <td class="no-print"><button class="remove-btn" onclick="removeRoadAreaRow(this)">删除</button></td>`;
+                document.getElementById('road-area-table-body').appendChild(tr);
+            });
+            // 做法（含自定义工艺层）
+            methodsState.length = 0;
+            (s.methods || []).forEach(m => methodsState.push({ name: m.name, detail: m.detail }));
+            // 恢复用户手动删除记录，避免联动把已删除做法补回
+            manuallyRemoved.clear();
+            (s.manuallyRemoved || []).forEach(n => manuallyRemoved.add(n));
+            updateTotalVolume();
+            updateTotalArea();
+            renderMethods();
+            // 恢复存档后：若路面已存在但对应做法缺失，补齐联动
+            ensureMethodsForRoads();
+        }
+        function scheduleSave() {
+            clearTimeout(window.__saveT);
+            window.__saveT = setTimeout(() => {
+                try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) {}
+            }, 200);
+        }
+        function todayStr() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+        }
+        // 保存为历史记录
+        function saveAsRecord() {
+            const name = (document.getElementById('project-name').value || '').trim() || ('工程 ' + new Date().toLocaleString());
+            let hist = [];
+            try { hist = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]'); } catch (e) {}
+            hist.unshift({ id: Date.now(), name: name, savedAt: new Date().toLocaleString(), state: collectState() });
+            hist = hist.slice(0, 50);
+            localStorage.setItem(LS_HISTORY, JSON.stringify(hist));
+            alert('已保存记录：' + name);
+        }
+        function openHistory() {
+            let hist = [];
+            try { hist = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]'); } catch (e) {}
+            const list = document.getElementById('history-list');
+            if (!hist.length) {
+                list.innerHTML = '<div class="history-empty">暂无历史记录，点击「保存记录」可存档当前内容</div>';
+            } else {
+                list.innerHTML = hist.map(h => `
+                    <div class="history-item">
+                        <div>
+                            <div class="hi-info"><b>${h.name}</b></div>
+                            <div class="hi-meta">${h.savedAt}</div>
+                        </div>
+                        <div class="hi-btns">
+                            <button class="load" onclick="loadHistory(${h.id})">载入</button>
+                            <button class="del" onclick="deleteHistory(${h.id})">删除</button>
+                        </div>
+                    </div>`).join('');
+            }
+            document.getElementById('history-modal').classList.add('show');
+        }
+        function closeHistory() {
+            document.getElementById('history-modal').classList.remove('show');
+        }
+        function loadHistory(id) {
+            let hist = [];
+            try { hist = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]'); } catch (e) {}
+            const rec = hist.find(h => h.id === id);
+            if (rec) {
+                applyState(rec.state);
+                scheduleSave();
+                closeHistory();
+                alert('已载入记录：' + rec.name);
+            }
+        }
+        function deleteHistory(id) {
+            let hist = [];
+            try { hist = JSON.parse(localStorage.getItem(LS_HISTORY) || '[]'); } catch (e) {}
+            hist = hist.filter(h => h.id !== id);
+            localStorage.setItem(LS_HISTORY, JSON.stringify(hist));
+            openHistory();
+        }
+
+        // ============ 8. 打印 ============
+        function printOptimized() {
+            const pc = document.createElement('div');
+            pc.id = 'print-version';
+            pc.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;';
+            const clone = document.getElementById('print-container').cloneNode(true);
+            clone.querySelectorAll('.no-print').forEach(el => el.remove());
+            clone.querySelectorAll('.no-print-block').forEach(el => el.remove());
+            clone.querySelectorAll('.m-actions').forEach(el => el.remove());
+            // 输入转文本
+            clone.querySelectorAll('input, textarea').forEach(input => {
+                const span = document.createElement('span');
+                span.textContent = input.value || '';
+                span.style.cssText = 'display:inline-block;min-height:1.2em;';
+                input.parentNode.replaceChild(span, input);
+            });
+            pc.appendChild(clone);
+            document.body.appendChild(pc);
+            window.print();
+            setTimeout(() => { if (document.body.contains(pc)) document.body.removeChild(pc); }, 120);
+        }
+
+        // ============ 9. 导出 Excel / PDF ============
+        function exportToExcel() {
+            try {
+                const wb = XLSX.utils.book_new();
+                const data = [
+                    ["施工做法记录表"],
+                    ["工程名称：", document.getElementById('project-name').value || ""],
+                    ["时间：", document.getElementById('date').value || ""],
+                    ["施工位置：", document.getElementById('location').value || ""],
+                    [""],
+                    ["回填材料类型："]
+                ];
+                data.push(["材料类型", "长度(m)", "宽度(m)", "深度(m)", "体积(m³)"]);
+                document.querySelectorAll('#fill-material-table-body tr').forEach(r => {
+                    data.push([
+                        r.cells[0].textContent,
+                        r.querySelector('.length-input').value || "0",
+                        r.querySelector('.width-input').value || "0",
+                        r.querySelector('.depth-input').value || "0",
+                        r.querySelector('.volume-cell').textContent
+                    ]);
+                });
+                data.push(["总体积", "", "", "", document.getElementById('total-volume').textContent]);
+                data.push([""]);
+                data.push(["路面面积计算："]);
+                data.push(["路面类型", "长度(m)", "宽度(m)", "面积(㎡)"]);
+                document.querySelectorAll('#road-area-table-body tr').forEach(r => {
+                    data.push([
+                        r.cells[0].textContent,
+                        r.querySelector('.road-length-input').value || "0",
+                        r.querySelector('.road-width-input').value || "0",
+                        r.querySelector('.area-cell').textContent
+                    ]);
+                });
+                data.push(["总面积", "", "", document.getElementById('total-area').textContent]);
+                data.push([""]);
+                data.push(["施工做法详情："]);
+                data.push(["施工做法", "详情"]);
+                methodsState.forEach(m => data.push([m.name, m.detail]));
+                data.push([""]);
+                data.push(["备注：", document.getElementById('remarks').value || ""]);
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                ws['!cols'] = [{wch:28},{wch:16},{wch:14},{wch:14},{wch:12}];
+                XLSX.utils.book_append_sheet(wb, ws, "施工做法记录");
+                const pn = document.getElementById('project-name').value || '施工做法';
+                const dt = document.getElementById('date').value || todayStr();
+                XLSX.writeFile(wb, `${pn}_${dt}.xlsx`);
+                alert('Excel导出成功！');
+            } catch (e) { alert("导出Excel时出错：" + e.message); console.error(e); }
+        }
+        function exportToPDF() {
+            try {
+                const clone = document.getElementById('print-container').cloneNode(true);
+                clone.querySelectorAll('.no-print').forEach(el => el.remove());
+                clone.querySelectorAll('.no-print-block').forEach(el => el.remove());
+                clone.querySelectorAll('.m-actions').forEach(el => el.remove());
+                clone.querySelectorAll('input, textarea').forEach(input => {
+                    const span = document.createElement('span');
+                    span.textContent = input.value || '';
+                    span.style.cssText = 'display:inline-block;min-height:1.2em;font-size:12px;';
+                    input.parentNode.replaceChild(span, input);
+                });
+                clone.style.cssText = 'width:210mm;padding:10mm;background:white;position:fixed;left:-9999px;top:0;z-index:-9999;';
+                document.body.appendChild(clone);
+                html2canvas(clone, { scale: 2, useCORS: true, logging: false, backgroundColor: '#FFFFFF',
+                    width: clone.offsetWidth, height: clone.offsetHeight,
+                    windowWidth: clone.scrollWidth, windowHeight: clone.scrollHeight
+                }).then(canvas => {
+                    document.body.removeChild(clone);
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF('p', 'mm', 'a4');
+                    const img = canvas.toDataURL('image/jpeg', 1.0);
+                    const iw = 190;
+                    const ih = (canvas.height * iw) / canvas.width;
+                    doc.addImage(img, 'JPEG', 10, 10, iw, ih);
+                    const pn = document.getElementById('project-name').value || '施工做法';
+                    const dt = document.getElementById('date').value || todayStr();
+                    doc.save(`${pn}_${dt}.pdf`);
+                    alert('PDF导出成功！');
+                }).catch(e => {
+                    if (document.body.contains(clone)) document.body.removeChild(clone);
+                    alert("生成PDF图片时出错：" + e.message); console.error(e);
+                });
+            } catch (e) { alert("导出PDF时出错：" + e.message); console.error(e); }
+        }
+
+        // ============ 10. 初始化：恢复自动存档 + 输入监听 ============
+        window.onload = function() {
+            document.getElementById('date').value = todayStr();
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) {}
+            applyState(saved);
+            // 输入框变化即自动存档
+            ['project-name','date','location','remarks'].forEach(id => {
+                document.getElementById(id).addEventListener('input', scheduleSave);
+            });
+            // 全局兜底：确保内联 onclick 也能解析到做法相关函数
+            window.removeMethod = removeMethod;
+            window.editMethod = editMethod;
+            window.saveMethod = saveMethod;
+            window.cancelEditMethod = cancelEditMethod;
+            // 施工做法详情区：事件委托（不依赖内联 onclick 的全局函数解析，动态内容也可靠）
+            const methodContainer = document.getElementById('construction-method-details');
+            if (methodContainer) methodContainer.addEventListener('click', function(e) {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.getAttribute('data-action');
+                if (action === 'remove') removeMethod(btn);
+                else if (action === 'edit') editMethod(btn);
+                else if (action === 'save') saveMethod(btn);
+                else if (action === 'cancel') cancelEditMethod(btn);
+            });
+        };
+    </script>
+</body></html>
